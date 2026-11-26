@@ -665,6 +665,16 @@ get_glyph_width(PyObject *s, glyph_index g) {
 #undef B
 }
 
+int
+get_glyph_advance(PyObject *s, glyph_index g) {
+    Face *self = (Face *)s;
+    if (!load_glyph(self, g, FT_LOAD_DEFAULT)) {
+        PyErr_Print();
+        return 0;
+    }
+    return (int)((self->face->glyph->metrics.horiAdvance + 63) / 64);
+}
+
 hb_font_t *
 harfbuzz_font_for_face(PyObject *self) {
     return ((Face *)self)->harfbuzz_font;

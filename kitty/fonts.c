@@ -2317,6 +2317,12 @@ render_line(FONTS_DATA_HANDLE fg_, Line *line, index_type lnum, Cursor *cursor, 
                 glyph_index glyph_id = glyph_id_for_codepoint(font->face, first_ch);
 
                 int width = get_glyph_width(font->face, glyph_id);
+                // Symbol fonts such as the bundled Symbols Nerd Font Mono give every icon the same
+                // square advance and center the icon in it, so an icon whose ink is narrower than a
+                // cell is still meant to take the cells of its advance. Only for private use
+                // characters, whose width comes from the font alone: for other symbols the
+                // advance of a fallback font says nothing about the cells they are meant to take.
+                if (is_private_use(cp)) width = MAX(width, get_glyph_advance(font->face, glyph_id));
                 desired_cells = (unsigned int)ceilf((float)width / fg->fcm.cell_width);
             }
             desired_cells = MIN(desired_cells, cell_cap_for_codepoint(first_ch));

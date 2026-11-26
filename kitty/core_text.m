@@ -570,6 +570,15 @@ get_glyph_width(PyObject *s, glyph_index g) {
     return (int)ceil(bounds.size.width);
 }
 
+int
+get_glyph_advance(PyObject *s, glyph_index g) {
+    CTFace *self = (CTFace *)s;
+    CGGlyph gg = g;
+    CGSize advance;
+    CTFontGetAdvancesForGlyphs(self->ct_font, kCTFontOrientationHorizontal, &gg, &advance, 1);
+    return (int)ceil(advance.width);
+}
+
 static float
 _scaled_point_sz(double font_sz_in_pts, double dpi_x, double dpi_y) {
     return ((dpi_x + dpi_y) / 144.0) * font_sz_in_pts;

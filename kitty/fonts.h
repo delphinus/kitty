@@ -41,6 +41,7 @@ ParsedFontFeature *parse_font_feature(const char *spec);
 // API that font backends need to implement
 unsigned int glyph_id_for_codepoint(const PyObject *, char_type);
 int get_glyph_width(PyObject *, glyph_index);
+int get_glyph_advance(PyObject *, glyph_index);
 bool is_glyph_empty(PyObject *, glyph_index);
 hb_font_t *harfbuzz_font_for_face(PyObject *);
 bool set_size_for_face(PyObject *, unsigned int, bool, FONTS_DATA_HANDLE);
