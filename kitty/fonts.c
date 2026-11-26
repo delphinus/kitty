@@ -1289,6 +1289,19 @@ render_filled_sprite(pixel *buf, unsigned num_glyphs, FontCellMetrics scaled_met
     } else memset(buf, 0xff, sizeof(buf[0]) * num_glyphs * scaled_metrics.cell_height * scaled_metrics.cell_width);
 }
 
+// The columns of the canvas that have ink, as [*left, *right). Sprite pixels are
+// 0xRRGGBBAA. Returns false if the canvas is empty.
+static bool
+ink_columns(const pixel *canvas, unsigned width, unsigned height, unsigned *left, unsigned *right) {
+    *left = width; *right = 0;
+    for (unsigned y = 0; y < height; y++) {
+        const pixel *row = canvas + (size_t)y * width;
+        for (unsigned x = 0; x < *left; x++) if (row[x] & 0xff) { *left = x; break; }
+        for (unsigned x = width; x > *right; x--) if (row[x - 1] & 0xff) { *right = x; break; }
+    }
+    return *right > *left;
+}
+
 static void
 apply_horizontal_alignment(
     pixel *canvas,
@@ -1301,6 +1314,18 @@ apply_horizontal_alignment(
     unsigned num_glyphs,
     bool was_colored) {
     int delta = 0;
+    if (center_glyph && !was_colored && num_glyphs && num_cells > 1 && !(rf.subscale_n && rf.subscale_d && rf.align.horizontal)) {
+        // A private use symbol rendered over the spaces after it. Center its ink rather than
+        // its advance: symbol fonts draw outside the advance (the Nerd Fonts overhang) or in an
+        // advance narrower than the cells (a square symbol font next to a narrower text font),
+        // and the font puts the symbol where its own advance, not the cells, would center it.
+        unsigned left, right;
+        if (ink_columns(canvas, ri.canvas_width, canvas_height, &left, &right) && right - left < max_render_width) {
+            delta = (int)((max_render_width - (right - left)) / 2) - (int)left;
+            if (delta > 1) right_shift_canvas(canvas, ri.canvas_width, canvas_height, delta);
+        }
+        return;
+    }
 #ifdef __APPLE__
     if (num_cells == 2 && was_colored) center_glyph = true;
 #else
@@ -2311,9 +2336,7 @@ render_line(FONTS_DATA_HANDLE fg_, Line *line, index_type lnum, Cursor *cursor, 
                 space_cell->decoration_fg = gpu_cell->decoration_fg;
             }
             if (num_spaces) {
-                center_glyph = true;
                 RENDER
-                center_glyph = false;
                 render_run(
                     fg,
                     line->cpu_cells + i,
@@ -2321,7 +2344,7 @@ render_line(FONTS_DATA_HANDLE fg_, Line *line, index_type lnum, Cursor *cursor, 
                     num_spaces + 1,
                     cell_font,
                     true,
-                    center_glyph,
+                    true,
                     -1,
                     disable_ligature_strategy,
                     line->text_cache,
