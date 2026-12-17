@@ -14,7 +14,15 @@ from .cli import parse_args
 from .cli_stub import LaunchCLIOptions
 from .clipboard import set_clipboard_string, set_primary_selection
 from .constants import is_wayland
-from .fast_data_types import COLOR_LAYER_WINDOW, add_timer, get_boss, get_options, get_os_window_title, patch_color_profiles
+from .fast_data_types import (
+    COLOR_LAYER_WINDOW,
+    add_timer,
+    current_focused_os_window_id,
+    get_boss,
+    get_options,
+    get_os_window_title,
+    patch_color_profiles,
+)
 from .launch_wrapper import LaunchRequest
 from .options.utils import env as parse_env
 from .tabs import Tab, TabManager
@@ -881,6 +889,8 @@ def _launch(
     if opts.copy_cmdline and source_child:
         cmd = source_child.foreground_cmdline
     active = boss.active_window
+    # Checked before creating the new window, as a new OS window can take the focus
+    kitty_was_focused = current_focused_os_window_id() > 0
     if cmd:
         final_cmd: list[str] = []
         for x in cmd:
@@ -1013,7 +1023,10 @@ def _launch(
             apply_colors(new_window, opts.color)
         if opts.keep_focus:
             if active:
-                boss.set_active_window(active, switch_os_window_if_needed=True, for_keep_focus=True)
+                # When kitty did not have the focus, only restore the active
+                # window inside kitty, as focusing an OS window would raise
+                # kitty above the application the user is working in.
+                boss.set_active_window(active, switch_os_window_if_needed=kitty_was_focused, for_keep_focus=True)
             if not Window.initial_ignore_focus_changes_context_manager_in_operation:
                 new_window.ignore_focus_changes = False
         if opts.logo:
